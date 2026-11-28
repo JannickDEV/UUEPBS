@@ -1534,20 +1534,7 @@ namespace uuepbs::ui
         // Size slider semantics: a uniform part stays uniform, a stretched one keeps its proportions.
         void set_size(BoneEdit& s, double v)
         {
-            const double avg = (s.axis[0] + s.axis[1] + s.axis[2]) / 3.0;
-            v = std::clamp(v, 0.01, 100.0);
-            const bool uniform = std::fabs(s.axis[0] - s.axis[1]) < 1e-6 && std::fabs(s.axis[1] - s.axis[2]) < 1e-6;
-            if (uniform || avg <= 1e-6)
-            {
-                s.axis[0] = s.axis[1] = s.axis[2] = v;
-            }
-            else
-            {
-                for (double& a : s.axis)
-                {
-                    a *= v / avg;
-                }
-            }
+            s.set_size(v);
         }
     } // namespace
 
@@ -2592,12 +2579,16 @@ namespace uuepbs::ui
         sk.begin_child("##editor", ImVec2(0, 0), ImGuiChildFlags_None);
         // Same rows as the Body tab: label | hairline track | number box | Reset.
         const float label_w = ImGui::CalcTextSize("Length (X)").x + ImGui::GetFontSize() * 1.6f;
-        auto row = [&](const char* label, double& value, float lo, float hi, bool log, float neutral, const char* format, const char* tip) {
+        // `whole`: the row stands for all three scale axes (the Size row, which shows their mean). It counts as edited
+        // while any axis is off 1.0 (X 1.2, Y 0.8, Z 1.0 averages 1.0 but is not neutral), and Reset puts every axis
+        // back to exactly 1.0 instead of rescaling them to a mean of 1.0.
+        auto row = [&](const char* label, double& value, float lo, float hi, bool log, float neutral, const char* format, const char* tip,
+                       BoneEdit* whole = nullptr) {
             RowSpec spec;
             spec.id = label;
             spec.title = label;
             spec.tip = tip;
-            spec.edited = std::fabs(value - neutral) > 1e-6;
+            spec.edited = whole ? whole->has_scale() : std::fabs(value - neutral) > 1e-6;
             spec.lo = lo;
             spec.hi = hi;
             spec.log = log;
@@ -2609,6 +2600,12 @@ namespace uuepbs::ui
             const RowResult r = part_row(spec, v);
             if (r.reset)
             {
+                if (whole)
+                {
+                    whole->reset_scale();
+                    value = neutral;
+                    return true;
+                }
                 value = neutral;
                 return true;
             }
@@ -2627,9 +2624,9 @@ namespace uuepbs::ui
         if (scale_open)
         {
             double size = (s.axis[0] + s.axis[1] + s.axis[2]) / 3.0;
-            if (row("Size", size, kScaleMin, kScaleMax, true, 1.0f, "%.3f", "All three axes together"))
+            if (row("Size", size, kScaleMin, kScaleMax, true, 1.0f, "%.3f", "All three axes together", &s))
             {
-                set_size(s, size);
+                set_size(s, size); // after a Reset the axes are all 1.0 already: a uniform bone just takes 1.0
                 changed = true;
             }
             changed |= row("Length (X)", s.axis[0], kScaleMin, kScaleMax, true, 1.0f, "%.3f", "Along the bone");
