@@ -13,7 +13,7 @@
 -- those it only checks that the objects it already holds are still valid, and it only
 -- rewrites the bridge file when something actually changed.
 
-local VERSION = "2.8.0"
+local VERSION = "2.8.1"
 local TAG = "[UUEPBS] "
 local Config = require("config")
 

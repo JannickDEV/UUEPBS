@@ -6,7 +6,7 @@ Universal Unreal Engine Player Body Sliders (UUEPBS) is a near universal player 
 
 
 https://github.com/user-attachments/assets/4e4372bc-8a64-4255-b8ae-a33645ce187e
-### V2.8.0 - Changelogs
+### V2.8.1 - Changelogs
 * **Before / After** switch in the character banner: **Before** shows every character's original body, **After** your sliders. Nothing is lost, and moving a slider or closing the window goes back to After
 * Hold-to-compare hotkey: hold **F8** (`CompareKey` in `config.lua`, `""` turns it off) in game to see the original body, let go to get your sliders back. Console: `ubs compare [on|off]`
 * **Next / previous preset hotkeys**: `NextPresetKey` and `PrevPresetKey` in `config.lua` (off by default) load the next or previous saved preset onto the character picked in the window, without opening it. Each character keeps its own place in the list. Console: `ubs next`, `ubs prev`
