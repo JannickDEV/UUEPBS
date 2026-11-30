@@ -538,11 +538,7 @@ int main(int argc, char** argv)
                           {ui::PanelView::Tab::Simplified, -1, "preview_body_other.ppm", false, 0, "Proportions", "Other"},
                           {ui::PanelView::Tab::Detailed, 0, "preview_detailed.ppm"},
                           {ui::PanelView::Tab::Detailed, 1, "preview_morphs.ppm"},
-                          {ui::PanelView::Tab::Scale, -1, "preview_scale.ppm"},
-                          {ui::PanelView::Tab::Scale, -1, "preview_scale_overall.ppm", false, 0, "Overall"},
-                          {ui::PanelView::Tab::Scale, -1, "preview_scale_muscle.ppm", false, 0, "Muscle"},
-                          {ui::PanelView::Tab::Scale, -1, "preview_scale_camera.ppm", false, 0, "Camera"},
-                          {ui::PanelView::Tab::Scale, -1, "preview_scale_animation.ppm", false, 0, "Animation"},
+                          {ui::PanelView::Tab::Simplified, -1, "preview_body_height.ppm", false, 0, "Proportions", "Height"},
                           {ui::PanelView::Tab::Simplified, -1, "preview_body_groin.ppm", false, 0, "Proportions", "Groin"},
                           {ui::PanelView::Tab::Simplified, -1, "preview_body_chest.ppm", false, 0, "Proportions", "Chest"},
                           {ui::PanelView::Tab::Simplified, -1, "preview_body_torso.ppm", false, 0, "Proportions", "Torso"},
@@ -550,7 +546,6 @@ int main(int argc, char** argv)
                           {ui::PanelView::Tab::Presets, -1, "preview_presets_list.ppm", false, 1},
                           {ui::PanelView::Tab::Presets, -1, "preview_presets_search.ppm", false, 2},
                           {ui::PanelView::Tab::Status, -1, "preview_status.ppm"},
-                          {ui::PanelView::Tab::Looks, -1, "preview_looks.ppm"},
                           {ui::PanelView::Tab::Simplified, -1, "preview_chooser.ppm", true}};
 
     ui::SoftRenderer soft;
