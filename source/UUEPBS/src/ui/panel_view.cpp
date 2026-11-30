@@ -489,6 +489,12 @@ namespace uuepbs::ui
             constexpr bool kShowScaleTab = false;
             constexpr bool kShowLooksTab = false;
             // The ### ids (and icon keys) stay as before so skins and saved focus keep working.
+            // Tab order: Advanced (opens first), Body, Presets, Status.
+            if (tab("Advanced###detailed", "detailed", Tab::Detailed))
+            {
+                draw_detailed();
+                ImGui::EndTabItem();
+            }
             if (tab("Body###simplified", "simplified", Tab::Simplified))
             {
                 draw_simplified();
@@ -507,11 +513,6 @@ namespace uuepbs::ui
             if (tab("Presets###presets", "presets", Tab::Presets))
             {
                 draw_presets();
-                ImGui::EndTabItem();
-            }
-            if (tab("Advanced###detailed", "detailed", Tab::Detailed))
-            {
-                draw_detailed();
                 ImGui::EndTabItem();
             }
             if (tab("Status###status", "status", Tab::Status))
