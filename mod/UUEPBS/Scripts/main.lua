@@ -2163,7 +2163,7 @@ do
                     local realMorphs = morphs
                     if isPrimary and late.mutable then
                         -- Mutable games: the character creator's float parameters, shown as morphs
-                        morphs = late.mutable_morphs(actor, comps, morphs)
+                        morphs = late.mutable_morphs(actor, comps, morphs, e.key)
                     end
                     local shown = late.mesh_label(comp, label)
                     shownCount[shown] = (shownCount[shown] or 0) + 1
@@ -3386,8 +3386,8 @@ if Config.Mutable ~= false then
             return Profile.WorldMeshSearch == true
         end })
         -- the morph text of a primary mesh plus the instance's float parameters (no duplicates)
-        late.mutable_morphs = function(actor, comps, morphs)
-            local okN, names = pcall(mod.names, actor, comps)
+        late.mutable_morphs = function(actor, comps, morphs, key)
+            local okN, names = pcall(mod.names, actor, comps, key)
             if not okN then
                 say("mutable: %s", tostring(names))
                 return morphs
@@ -4009,6 +4009,9 @@ if late.collision then
 end
 
 local function world_changed()
+    if late.mutable then
+        late.mutable.reset() -- the old level's Customizable Object instances are going away
+    end
     cachedController = nil
     liveStale = true
     schedule_scan(1000, true)
