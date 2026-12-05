@@ -45,6 +45,11 @@ namespace uuepbs
         static constexpr double kMaxShift = 200.0;
 
         bool has_scale() const;
+        // The "Size" slider: sets the mean of the three axes to `v` (a uniform bone stays uniform, a stretched
+        // one keeps its proportions). Not a reset: a bone that is not uniform cannot get back to 1/1/1 this way.
+        void set_size(double v);
+        // Back to the game's own size: all three axes exactly 1 (rotation, move and Children stay as they are).
+        void reset_scale();
         bool has_turn() const;
         bool has_shift() const;
         bool is_neutral() const { return !has_scale() && !has_turn() && !has_shift(); }

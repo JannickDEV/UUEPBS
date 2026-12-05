@@ -69,6 +69,29 @@ namespace uuepbs
         return std::fabs(axis[0] - 1.0) >= kNeutralEps || std::fabs(axis[1] - 1.0) >= kNeutralEps || std::fabs(axis[2] - 1.0) >= kNeutralEps;
     }
 
+    void BoneEdit::set_size(double v)
+    {
+        const double avg = (axis[0] + axis[1] + axis[2]) / 3.0;
+        v = std::clamp(v, 0.01, 100.0);
+        const bool uniform = std::fabs(axis[0] - axis[1]) < 1e-6 && std::fabs(axis[1] - axis[2]) < 1e-6;
+        if (uniform || avg <= 1e-6)
+        {
+            axis[0] = axis[1] = axis[2] = v;
+        }
+        else
+        {
+            for (double& a : axis)
+            {
+                a *= v / avg;
+            }
+        }
+    }
+
+    void BoneEdit::reset_scale()
+    {
+        axis[0] = axis[1] = axis[2] = 1.0;
+    }
+
     bool BoneEdit::has_turn() const
     {
         return std::fabs(turn[0]) >= kNeutralEps || std::fabs(turn[1]) >= kNeutralEps || std::fabs(turn[2]) >= kNeutralEps;
