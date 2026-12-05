@@ -56,6 +56,10 @@ Host-side tests (Linux/macOS/WSL with g++ 13+ or clang 17+). None of them need W
     # mesh deformers (dual quaternion skinning) switched off while sliders scale bones, and back on after
     lua deformers_test.lua ../../../mod/UUEPBS/Scripts
 
+    # Mutable (Customizable Object) characters: the instance's float parameters as morph sliders, set + regenerate
+    # throttled, Reset restores, fights with the game capped
+    lua mutable_test.lua ../../../mod/UUEPBS/Scripts
+
     # jiggle physics (Scripts/uuepbs_physics.lua) against a mocked engine: physics nodes found in the main and
     # post-process blueprints, "follow" scales Physics Asset shapes/joints and AnimDynamics/Kawaii fields,
     # blueprint restarts (not during a montage), "off" (Alpha 0, cloth paused), "keep", everything put back,

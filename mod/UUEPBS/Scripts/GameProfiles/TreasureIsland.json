@@ -1,0 +1,16 @@
+{
+  "Project": "TreasureIsland",
+  "Game": "Sensual Adventures - Treasure Island",
+  "Target": "",
+  "TargetClassPath": "",
+  "PrimaryComponent": "",
+  "IncludeComponents": [],
+  "ExcludeComponents": [],
+  "SameSkeletonOnly": true,
+  "BodyGroups": {},
+  "MorphGroups": {},
+  "ExcludeMorphs": [],
+  "Names": { "B_GAS_Brittany_C": "Brittany" },
+  "Hook": { "Slot": 371, "Buffers": "0x660", "ReadIndex": "0x6C8" },
+  "_help": "Target: actor class to edit (empty = the pawn you control). PrimaryComponent: mesh whose bones are listed (empty = the Character's Mesh). Include/ExcludeComponents: mesh names. SameSkeletonOnly: also edit other meshes on the actor that share the primary mesh's skeleton. BodyGroups: remap Body tab sliders to this game's bones (names from Advanced > Bones, * wildcards allowed; [] hides a slider). MorphGroups: Body tab sliders for morph targets, e.g. {\"Breasts\": [\"Breast*\"]}. ExcludeMorphs: morph names to hide. Names: names shown in the character list by engine name. The characters are Mutable (Customizable Object) meshes: the character creator's float parameters are listed with the morphs (config.lua Mutable). Hook: pose hook values for this game's exe (UE 5.8, Steam build, found by the hook finder); delete the line if a game update breaks it."
+}

@@ -17,7 +17,7 @@ R"UBSD({
   ],
 
   "IgnorePrefixes": ["MOT_", "SUP_", "PRG_", "SCB_", "SBC_", "CC_Base_", "J_Bip_C_", "J_Bip_", "J_Sec_", "J_Adj_",
-                     "Bip001 ", "Bip01 ", "Bip001_", "Bip01_", "DEF-", "ORG-", "MCH-", "ValveBiped.", "b_FS_", "b_F_", "b_"],
+                     "Bip001 ", "Bip01 ", "Bip001_", "Bip01_", "DEF-", "ORG-", "MCH-", "ValveBiped.", "b_FS_", "b_F_", "b_", "unreal"],
   "IgnoreSuffixes": ["_M", ".M", "_C", ".C", "_x", ".x", "_SkinJNT", "_jnt", "_bind"],
   "IgnoreStemPrefixes": ["mixamorig", "ccbase", "jbipc", "jbip", "jsec", "jadj", "bip001", "bip01", "def", "org", "valvebiped"],
   "HelperWords": ["twist", "roll", "jiggle", "bend", "share", "helper", "stretch", "part", "correct", "thicker", "volume", "fix"],
@@ -33,8 +33,8 @@ R"UBSD({
 
     { "Section": "Torso", "Title": "Rib cage", "Bones": ["spine02", "spine2", "chestlower", "chest", "abdomenupper", "spine002", "ribs", "ribcage", "*xiong"],
       "Children": "keep_size", "Hint": "Upper torso. Arms, neck and breasts keep their size but move with it." },
-    { "Title": "Waist", "Bones": ["spine01", "abdomenlower", "abdomen", "spine", "spine001", "wais)UBSD"
-R"UBSD(t", "spine1", "*yaobu*", "*koshi*"],
+    { "Title": "Waist", "Bones": ["spine01", "abdomenlower", "abdomen", "spine", "spine0)UBSD"
+R"UBSD(01", "waist", "spine1", "*yaobu*", "*koshi*"],
       "Children": "keep_size", "Hint": "Mid torso / waist." },
     { "Title": "Belly", "Bones": ["belly", "belly#", "stomach", "tummy", "*belly*", "*fubu*"], "Children": "scale_too",
       "Hint": "Belly / stomach soft-body bone." },
@@ -44,13 +44,13 @@ R"UBSD(t", "spine1", "*yaobu*", "*koshi*"],
       "Hint": "Collarbones / shoulder width." },
 
     { "Section": "Chest", "Title": "Breasts",
-      "Bones": ["boob", "breast", "bust1", "bust", "pectoral", "breastbase", "chestbreast", "*breast", "breast*", "boob*", "bust*", "*oppai*", "*rufang*", "*breast*"],
+      "Bones": ["boobforsim", "boob", "breast", "bust1", "bust", "pectoral", "breastbase", "chestbreast", "*breast", "breast*", "boob*", "bust*", "*oppai*", "*rufang*", "*breast*"],
       "Children": "scale_too", "Hint": "Breast size (nipples scale along)." },
     { "Title": "Nipples", "Bones": ["nipp", "nipple", "nipple#", "*nipple*", "nipp#"], "Children": "scale_too", "Hint": "Nipple size." },
 
     { "Section": "Hips & Legs", "Title": "Butt",
       "Bones": ["butt", "glute", "buttock", "gluteus", "butt#", "buttcheek", "*butt*", "*glute*", "*buttock*", "*pigu*", "*shiri*", "*tunbu*",
-              "ass", "ass#", "assjiggle", "assjiggle#", "asscheek"],
+              "ass", "ass#", "assjiggle", "assjiggle#", "asscheekforsim", "asscheek"],
       "Children": "scale_too", "Hint": "Glutes." },
     { "Title": "Thighs", "Bones": ["thigh", "upleg", "upperleg", "thighbend", "thigh#", "thighstretch", "*datui*", "*momo*"],
       "Extra": ["*dtui*", "thighjiggle#"], "Helpers": true, "Children": "keep_size",
@@ -65,13 +65,13 @@ R"UBSD(t", "spine1", "*yaobu*", "*koshi*"],
       "Helpers": true, "Children": "keep_size", "Hint": "Forearms." },
     { "Title": "Hands", "Bones": ["hand", "hand#", "wrist"], "Children": "scale_too", "Hint": "Hands and fingers." },
 
-    { "Section": "Tail", "Title": "Tail", "Bones": ["tailroot", "tailbase", "tail", "tail#"], "Children": "scale_too", "Hint": "The whole tail, from its root." },
+    { "Section": "Tail", "Title": "Tail", "Bones": ["tailroot", "tailbase", "tail", "tail#", "jtail", "jtail#"], "Children": "scale_too", "Hint": "The whole tail, from its root." },
 
     { "Section": "Wings", "Title": "Wings", "Bones": ["wingroot", "wingbase", "wing", "wing#", "wingshoulder", "wingarm", "wingupper"],
       "Children": "scale_too", "Hint": "Both wings, from their roots." },
 
-    { "Section": "Muscles", "Title": "Deltoids", "Bones": ["*deltoid*", "delt", "delt#", "*shoulderdelt*"], "MatchAll": true, "Children")UBSD"
-R"UBSD(: "scale_too",
+    { "Section": "Muscles", "Title": "Deltoids", "Bones": ["*deltoid*", "de)UBSD"
+R"UBSD(lt", "delt#", "*shoulderdelt*"], "MatchAll": true, "Children": "scale_too",
       "Hint": "Shoulder muscle helper bones." },
     { "Title": "Biceps", "Bones": ["*bicep*"], "MatchAll": true, "Children": "scale_too", "Hint": "Biceps helper bones." },
     { "Title": "Triceps", "Bones": ["*tricep*"], "MatchAll": true, "Children": "scale_too", "Hint": "Triceps helper bones." },
@@ -114,7 +114,8 @@ R"UBSD(: "scale_too",
       "Detect": ["jiggle", "assjiggle", "bellyjiggle"],
       "Groups": [
         { "Title": "Breasts", "Bones": ["jiggle"] },
-        { "Title": "Tail", "Extra": ["ftail#"] }
+        { "Title": "Tail", "Extra": ["ftail#"] })UBSD"
+R"UBSD(
       ]
     }
   ]

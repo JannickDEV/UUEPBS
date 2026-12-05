@@ -6,6 +6,9 @@ Universal Unreal Engine Player Body Sliders (UUEPBS) is a near universal player 
 
 
 https://github.com/user-attachments/assets/4e4372bc-8a64-4255-b8ae-a33645ce187e
+### Next version - Changelogs
+* **Mutable characters** (games whose character creator is built on Unreal's Mutable / Customizable Objects, e.g. Sensual Adventures - Treasure Island): the creator's own sliders (float parameters) are listed with the morphs, so they show up on the Body tab and in Advanced > Morphs, presets, share codes and undo. Moving one sets the parameter and the game rebuilds the mesh (at most every 0.35 s while dragging); Reset gives the game's value back. `Mutable = false` in `config.lua` turns it off
+* Bone dictionary: the `unreal` bone prefix is stripped (Sensual Adventures' `unrealBoob_L`, `unrealAsscheek_L`, `unrealEar_L`...), so Breasts, Butt, Ears and Eyes find their bones; Breasts and Butt use the physics parent bones (`unrealBoob_forSim_L`) so the whole breast scales; Tail also finds `j_Tail_01`
 ### V2.8.1 - Changelogs
 * **Before / After** switch in the character banner: **Before** shows every character's original body, **After** your sliders. Nothing is lost, and moving a slider or closing the window goes back to After
 * Hold-to-compare hotkey: hold **F8** (`CompareKey` in `config.lua`, `""` turns it off) in game to see the original body, let go to get your sliders back. Console: `ubs compare [on|off]`

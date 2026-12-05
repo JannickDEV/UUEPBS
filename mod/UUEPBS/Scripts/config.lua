@@ -188,6 +188,11 @@ return {
     -- dynamic material instances. false = the tab's sliders do nothing in the game.
     Looks = true,
 
+    -- Mutable (Customizable Object) characters, e.g. Sensual Adventures: the game's own character
+    -- creator sliders (float parameters) are listed with the morphs on the Body tab / Advanced > Morphs
+    -- and set through the character's instance, which then rebuilds the mesh. false = morphs only.
+    Mutable = true,
+
     -- Mesh deformers (Deformer Graphs, UE 5.2+) that some games draw characters with. A dual quaternion
     -- skinning deformer (Afterparty) cannot show scaled bones: Head size, Hand size, Height... tear the
     -- mesh apart. "auto" switches a character's deformers off while its sliders scale bones and puts

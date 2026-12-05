@@ -16,7 +16,7 @@
   ],
 
   "IgnorePrefixes": ["MOT_", "SUP_", "PRG_", "SCB_", "SBC_", "CC_Base_", "J_Bip_C_", "J_Bip_", "J_Sec_", "J_Adj_",
-                     "Bip001 ", "Bip01 ", "Bip001_", "Bip01_", "DEF-", "ORG-", "MCH-", "ValveBiped.", "b_FS_", "b_F_", "b_"],
+                     "Bip001 ", "Bip01 ", "Bip001_", "Bip01_", "DEF-", "ORG-", "MCH-", "ValveBiped.", "b_FS_", "b_F_", "b_", "unreal"],
   "IgnoreSuffixes": ["_M", ".M", "_C", ".C", "_x", ".x", "_SkinJNT", "_jnt", "_bind"],
   "IgnoreStemPrefixes": ["mixamorig", "ccbase", "jbipc", "jbip", "jsec", "jadj", "bip001", "bip01", "def", "org", "valvebiped"],
   "HelperWords": ["twist", "roll", "jiggle", "bend", "share", "helper", "stretch", "part", "correct", "thicker", "volume", "fix"],
@@ -42,13 +42,13 @@
       "Hint": "Collarbones / shoulder width." },
 
     { "Section": "Chest", "Title": "Breasts",
-      "Bones": ["boob", "breast", "bust1", "bust", "pectoral", "breastbase", "chestbreast", "*breast", "breast*", "boob*", "bust*", "*oppai*", "*rufang*", "*breast*"],
+      "Bones": ["boobforsim", "boob", "breast", "bust1", "bust", "pectoral", "breastbase", "chestbreast", "*breast", "breast*", "boob*", "bust*", "*oppai*", "*rufang*", "*breast*"],
       "Children": "scale_too", "Hint": "Breast size (nipples scale along)." },
     { "Title": "Nipples", "Bones": ["nipp", "nipple", "nipple#", "*nipple*", "nipp#"], "Children": "scale_too", "Hint": "Nipple size." },
 
     { "Section": "Hips & Legs", "Title": "Butt",
       "Bones": ["butt", "glute", "buttock", "gluteus", "butt#", "buttcheek", "*butt*", "*glute*", "*buttock*", "*pigu*", "*shiri*", "*tunbu*",
-              "ass", "ass#", "assjiggle", "assjiggle#", "asscheek"],
+              "ass", "ass#", "assjiggle", "assjiggle#", "asscheekforsim", "asscheek"],
       "Children": "scale_too", "Hint": "Glutes." },
     { "Title": "Thighs", "Bones": ["thigh", "upleg", "upperleg", "thighbend", "thigh#", "thighstretch", "*datui*", "*momo*"],
       "Extra": ["*dtui*", "thighjiggle#"], "Helpers": true, "Children": "keep_size",
@@ -63,7 +63,7 @@
       "Helpers": true, "Children": "keep_size", "Hint": "Forearms." },
     { "Title": "Hands", "Bones": ["hand", "hand#", "wrist"], "Children": "scale_too", "Hint": "Hands and fingers." },
 
-    { "Section": "Tail", "Title": "Tail", "Bones": ["tailroot", "tailbase", "tail", "tail#"], "Children": "scale_too", "Hint": "The whole tail, from its root." },
+    { "Section": "Tail", "Title": "Tail", "Bones": ["tailroot", "tailbase", "tail", "tail#", "jtail", "jtail#"], "Children": "scale_too", "Hint": "The whole tail, from its root." },
 
     { "Section": "Wings", "Title": "Wings", "Bones": ["wingroot", "wingbase", "wing", "wing#", "wingshoulder", "wingarm", "wingupper"],
       "Children": "scale_too", "Hint": "Both wings, from their roots." },
