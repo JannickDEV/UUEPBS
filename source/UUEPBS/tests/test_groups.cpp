@@ -2,6 +2,7 @@
 //   test_groups <BoneDictionary.json> [bridge_in files with real skeletons...]
 #include "core/body_groups.hpp"
 #include "core/morphs.hpp"
+#include "core/bone_parts.hpp"
 #include <cstdio>
 #include <fstream>
 #include <map>
@@ -157,6 +158,22 @@ int main(int argc, char** argv)
         std::vector<std::string> mix = {"mixamorig:Hips","mixamorig:Spine","mixamorig:Spine1","mixamorig:Spine2","mixamorig:LeftShoulder","mixamorig:LeftArm","mixamorig:LeftForeArm","mixamorig:LeftHand","mixamorig:LeftUpLeg","mixamorig:LeftLeg","mixamorig:LeftFoot"};
         m = show("Mixamo", mix, flat(mix.size()), d);
         CHECK(has(m, "Thighs", "mixamorig:LeftUpLeg") && has(m, "Upper arms", "mixamorig:LeftArm") && has(m, "Waist", "mixamorig:Spine"));
+        // Sensual Adventures - Treasure Island (UE5 mannequin + "unreal"-prefixed extra bones, physics "forSim" parents)
+        std::vector<std::string> sa = {"Root","pelvis","spine_01","spine_02","spine_03","spine_04","spine_05","neck_01","neck_02","Head","unrealEar_R","unrealEar_L",
+                                       "unrealEyeJoint_R","unrealEye_R","unrealEye_L","unrealJaw_M","clavicle_l","upperarm_l","lowerarm_l","hand_l","unrealElbowFix_L",
+                                       "unrealBoob_forSim_L","unrealBoob_L","unrealBoob_Nipple_L","unrealBoob_forSim_R","unrealBoob_R","unrealBoob_Nipple_R",
+                                       "thigh_l","calf_l","foot_l","unrealKneeFix_L","unrealAsscheek_forSim_L","unrealAsscheek_L","unrealPussy_all_M","unrealPussy_clit_M",
+                                       "unrealjGenitalsBase_M","unrealjTesticles_Center_M","unrealjTesticle_side_L","unrealjPenis_01_M","unrealjPenis_02_M",
+                                       "j_Tail_01","j_Tail_02","j_Tail_03"};
+        m = show("Sensual Adventures", sa, flat(sa.size()), d);
+        CHECK(has(m, "Breasts", "unrealBoob_forSim_L") && has(m, "Breasts", "unrealBoob_forSim_R") && !has(m, "Breasts", "unrealBoob_L"));
+        CHECK(has(m, "Nipples", "unrealBoob_Nipple_L") && has(m, "Butt", "unrealAsscheek_forSim_L") && has(m, "Ears", "unrealEar_L") && has(m, "Eyes", "unrealEye_R"));
+        CHECK(has(m, "Tail", "j_Tail_01") && has(m, "Head", "Head") && has(m, "Hips", "pelvis"));
+        CHECK(bone_stem("unrealBoob_forSim_L") == "boobforsim" && bone_stem("unrealjPenis_01_M") == "jpenis01");
+        const auto parts = resolve_bone_parts(sa);
+        std::map<std::string, size_t> part_count;
+        for (auto& p : parts) part_count[p.id] = p.bones.size();
+        CHECK(part_count["penis"] == 2 && part_count["testicles"] == 2 && part_count["vulva"] == 2);
     }
     // Morph groups / exclusions from a game profile
     {

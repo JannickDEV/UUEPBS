@@ -57,6 +57,7 @@ step "Lua tests (portraits, looks, deformers, physics, camera, collision, engine
 $LUA portraits_test.lua "$SCRIPTS" "$OUT/portraits"
 $LUA looks_test.lua "$SCRIPTS"
 $LUA deformers_test.lua "$SCRIPTS"
+$LUA mutable_test.lua "$SCRIPTS"
 $LUA physics_test.lua "$SCRIPTS"
 $LUA camera_test.lua "$SCRIPTS"
 $LUA collision_test.lua "$SCRIPTS"

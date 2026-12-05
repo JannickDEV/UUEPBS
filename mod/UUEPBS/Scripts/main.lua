@@ -2160,13 +2160,18 @@ do
                 if ok and h then
                     local okm, morphs = pcall(read_morph_names, comp)
                     morphs = okm and morphs or nil
+                    local realMorphs = morphs
+                    if isPrimary and late.mutable then
+                        -- Mutable games: the character creator's float parameters, shown as morphs
+                        morphs = late.mutable_morphs(actor, comps, morphs)
+                    end
                     local shown = late.mesh_label(comp, label)
                     shownCount[shown] = (shownCount[shown] or 0) + 1
                     if shownCount[shown] > 1 then
                         shown = shown .. " " .. shownCount[shown] -- two meshes made from the same asset
                     end
                     out[#out + 1] = { comp = comp, address = address_of(comp), label = shown, primary = isPrimary, hierarchy = h,
-                        morphs = morphs, morphSet = morph_set(morphs), actorKey = e.key, ownerLabel = e.label,
+                        morphs = morphs, morphSet = morph_set(realMorphs), actorKey = e.key, ownerLabel = e.label,
                         engine = label, ownerEngine = name_of(actor),
                         full = full_name(comp), meshAddr = mesh_prop(comp) }
                     driven = driven + 1
@@ -3369,6 +3374,54 @@ if Config.Looks ~= false then
     end
 end
 
+-- Mutable (uuepbs_mutable.lua): games whose character creator is a Customizable Object bake their
+-- body shapes into a generated mesh that has no morph targets. Its float parameters are listed with
+-- the primary mesh's morphs and set through the instance. Kept in `late` (local limit).
+late.apply_mutable = function() end
+if Config.Mutable ~= false then
+    local okM, mod = pcall(require, "uuepbs_mutable")
+    if okM and type(mod) == "table" then
+        late.mutable = mod
+        mod.setup({ say = say, chatter = chatter, no_component_lookup = function()
+            return Profile.WorldMeshSearch == true
+        end })
+        -- the morph text of a primary mesh plus the instance's float parameters (no duplicates)
+        late.mutable_morphs = function(actor, comps, morphs)
+            local okN, names = pcall(mod.names, actor, comps)
+            if not okN then
+                say("mutable: %s", tostring(names))
+                return morphs
+            end
+            if not names then
+                return morphs
+            end
+            local have, list = {}, {}
+            if morphs then
+                for n in morphs:gmatch("[^\t]+") do
+                    have[string.lower(n)] = true
+                    list[#list + 1] = n
+                end
+            end
+            for _, n in ipairs(names) do
+                local c = clean(n)
+                if c ~= "" and not have[string.lower(c)] then
+                    have[string.lower(c)] = true
+                    list[#list + 1] = c
+                end
+            end
+            return #list > 0 and table.concat(list, "\t") or nil
+        end
+        late.apply_mutable = function()
+            local okA, err = pcall(mod.apply, rigs, morphWanted, now_ms())
+            if not okA then
+                say("mutable: %s", tostring(err))
+            end
+        end
+    else
+        say("mutable off: %s", tostring(mod))
+    end
+end
+
 -- Mesh deformers (uuepbs_deformers.lua): a dual quaternion skinning deformer cannot show scaled
 -- bones, so it is switched off on a character's meshes while its sliders scale bones.
 late.apply_deformers = function() end
@@ -3865,6 +3918,7 @@ local function tick()
         if late.looks and late.looks.active() and late.looks.watch() then
             late.apply_looks() -- the game re-dressed a recoloured slot
         end
+        late.apply_mutable() -- cheap when nothing changed; regenerates throttled while dragging
         late.apply_deformers()
         late.apply_physics()
         late.ground.tick(rigs)
@@ -3901,6 +3955,7 @@ local function morph_tick()
             apply_morphs()
             late.apply_looks()
         end
+        late.apply_mutable()
     end)
     if not ok then
         say("morph tick error: %s", tostring(err))
