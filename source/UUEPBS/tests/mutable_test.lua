@@ -43,12 +43,12 @@ end
 
 -- Customizable Object: three parameters, two of them floats
 local co = object("CustomizableObject", {
-    params = { "Breast Size", "Skin Colour", "Fat" },
+    params = { "Breast Size", "Skin Colour", "Fat", "Bra_Latex_Roughness" },
     GetParameterCount = function(self) return #self.params end,
     GetParameterName = function(self, i) return fstring(self.params[i + 1]) end,
 })
 local inst = object("CustomizableObjectInstance", {
-    values = { ["Breast Size"] = 0.5, ["Fat"] = 0.2 },
+    values = { ["Breast Size"] = 0.5, ["Fat"] = 0.2, ["Bra_Latex_Roughness"] = 0.4 },
     sets = 0, updates = 0,
     GetCustomizableObject = function() return co end,
     ContainsFloatParameter = function(self, n) return self.values[n] ~= nil end,
@@ -74,9 +74,9 @@ StaticFindObject = function() return object("Class") end
 said = {}
 M.setup({ say = function(fmt, ...) said[#said + 1] = string.format(fmt, ...) end })
 
-local names = M.names(actor, { body })
-check(names and #names == 2 and names[1] == "Breast Size" and names[2] == "Fat", "float parameters listed: " .. table.concat(names or {}, ","))
-check(#said == 2 and said[2]:find("2 float parameter") ~= nil, "found once in the log")
+local names = M.names(actor, { body }, "player")
+check(names and #names == 2 and names[1] == "Breast Size" and names[2] == "Fat", "float shape parameters listed (material finish left out): " .. table.concat(names or {}, ","))
+check(#said == 2 and said[2]:find("2 shape parameter") ~= nil, "found once in the log")
 
 local rigs = { { comp = body, actorKey = "player", primary = true } }
 local t = 10000
@@ -122,15 +122,24 @@ t = t + 1000
 M.apply(rigs, { player = {} }, t)
 check(inst.values["Breast Size"] == 0.5, "reset restores the original value")
 
--- a character that leaves the list gets its values back after a while (not on a short rescan gap)
+-- a character that leaves the list keeps its values and its instance is never called again
 M.apply(rigs, { player = { fat = { name = "Fat", weight = 1.5 } } }, t)
 check(inst.values["Fat"] == 1.5, "fat set")
-t = t + 1000
-M.apply({}, {}, t)
-check(inst.values["Fat"] == 1.5, "a short gap keeps the value")
+local before = inst.sets
 t = t + 6000
 M.apply({}, {}, t)
-check(inst.values["Fat"] == 0.2, "left for good: original back")
+check(inst.values["Fat"] == 1.5 and inst.sets == before, "left: forgotten, not touched")
+
+-- the level changes: the instance dies; nothing is called on it, before or after the reset
+inst.alive = false
+local poisoned = false
+for _, f in ipairs({ "GetFloatParameterSelectedOption", "SetFloatParameterSelectedOption", "UpdateSkeletalMeshAsync" }) do
+    inst[f] = function() poisoned = true; error("called on a dead instance") end
+end
+M.apply(rigs, { player = { fat = { name = "Fat", weight = 0.7 } } }, t + 10000)
+M.reset()
+M.apply(rigs, { player = { fat = { name = "Fat", weight = 0.9 } } }, t + 20000)
+check(not poisoned, "a dead instance gets no calls")
 
 -- fallback: the component sits on the actor, not under the mesh; descriptor names when the object lists none
 local inst2 = object("CustomizableObjectInstance", {
@@ -144,13 +153,13 @@ local inst2 = object("CustomizableObjectInstance", {
 local mc2 = object("CustomizableSkeletalComponent", { CustomizableObjectInstance = inst2 })
 local actor2 = object("NPC", { K2_GetComponentsByClass = function() return tarray({ mc2 }) end })
 local body2 = object("SkeletalMeshComponent", { AttachChildren = tarray({}), GetOwner = function() return actor2 end })
-local n2 = M.names(actor2, { body2 })
+local n2 = M.names(actor2, { body2 }, "npc")
 check(n2 and n2[1] == "Height", "actor component + descriptor fallback")
 
 -- no Mutable at all: nil
 local actor3 = object("Plain")
 local body3 = object("SkeletalMeshComponent", { AttachChildren = tarray({}), GetOwner = function() return actor3 end })
-check(M.names(actor3, { body3 }) == nil, "no Mutable, no names")
+check(M.names(actor3, { body3 }, "plain") == nil, "no Mutable, no names")
 
 if failures > 0 then
     print(failures .. " mutable test(s) failed")

@@ -12,7 +12,7 @@
 -- share codes and undo like any morph. A slider sets the parameter
 -- (SetFloatParameterSelectedOption) and Mutable regenerates the mesh (UpdateSkeletalMeshAsync), at
 -- most every UPDATE_MS while a slider is dragged. A parameter that leaves the window's list (Reset)
--- gets the value it had before. The game writing its own value back (loading a save, its own
+-- gets the value it had before. Material finish parameters (*Metallic, *Roughness...) are left out. The game writing its own value back (loading a save, its own
 -- character creator) is noticed and ours is put back, a few times at most.
 --
 -- Turn it off with Mutable = false in config.lua.
@@ -24,7 +24,6 @@ local UPDATE_MS = 350 -- Mutable regenerates the whole mesh: no more often than 
 local WATCH_MS = 2000 -- how often set parameters are checked against what the game holds
 local MAX_FIGHTS = 5
 local MAX_PARAMS = 512
-local GONE_MS = 5000 -- an instance untracked this long gets the game's values back
 
 local byActor = {} -- actor address -> { at, instances = { { inst, addr, params = { lower -> name } } } }
 local records = {} -- instance address -> { inst, params = { name -> { original, value, fights } }, dirty, last, said }
@@ -257,12 +256,27 @@ local function mutable_game()
     return hasMutable
 end
 
-function M.names(actor, comps)
+-- Material finish parameters (Belt_Chrome_Metallic, Bra_Latex_Roughness...) are not body shapes.
+local SKIP_WORDS = { "metallic", "roughness", "specular", "emissive", "opacity", "glossiness" }
+local function skipped(name)
+    local l = name:lower()
+    for _, w in ipairs(SKIP_WORDS) do
+        if l:find(w, 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Float parameters of the Mutable instance(s) behind `comps` (the actor's meshes), as a list of
+-- names. Called by the scan for the primary mesh with the character's actor key. Remembers them
+-- for apply(), which then never has to touch the actor or its meshes.
+function M.names(actor, comps, key)
     if not mutable_game() then
         return nil
     end
-    local key = addr(actor)
-    if not key then
+    key = key or addr(actor)
+    if not key or not valid(actor) then
         return nil
     end
     local entry = { instances = {} }
@@ -270,47 +284,53 @@ function M.names(actor, comps)
     for _, inst in ipairs(find_instances(actor, comps)) do
         local params = {}
         for _, n in ipairs(float_params(inst)) do
-            params[n:lower()] = n
-            if not seen[n:lower()] then
-                seen[n:lower()] = true
-                all[#all + 1] = n
+            if not skipped(n) then
+                params[n:lower()] = n
+                if not seen[n:lower()] then
+                    seen[n:lower()] = true
+                    all[#all + 1] = n
+                end
             end
         end
         entry.instances[#entry.instances + 1] = { inst = inst, addr = addr(inst), params = params }
     end
-    byActor[key] = entry
     if #entry.instances == 0 then
+        byActor[key] = nil
         return nil
     end
+    byActor[key] = entry
     local tag = tostring(key) .. "|" .. table.concat(all, ",")
     if not saidFound[tag] then
         saidFound[tag] = true
-        say("%d Customizable Object instance(s), %d float parameter(s)%s", #entry.instances, #all,
+        say("%d Customizable Object instance(s), %d shape parameter(s)%s", #entry.instances, #all,
             #all > 0 and (": " .. table.concat(all, ", ", 1, math.min(#all, 40)) .. (#all > 40 and ", ..." or "")) or
                 " (none: the sliders stay bone-only)")
     end
     return #all > 0 and all or nil
 end
 
+-- The level changed (or the game restarted the player): every instance held may be gone. Forget
+-- them without touching them; the next scan finds the new ones and apply() sets the values again.
+function M.reset()
+    byActor, records = {}, {}
+end
+
 -- rigs: main.lua's tracked meshes; wanted: actor key -> folded name -> { name, weight }.
--- Returns true when something was set or regenerated.
+-- Only instances found by the last scan of a character that is still tracked are touched, and each
+-- is checked with IsValid right before every call (an instance of a level being torn down must never
+-- get a function call: that crashed the game in UE4SS). Returns true when something was regenerated.
 function M.apply(rigs, wanted, now)
     now = now or 0
     local changed = false
-    local live = {}
-    local doneActor = {}
+    local live, doneKey = {}, {}
     for _, r in ipairs(rigs or {}) do
-        local owner = nil
-        pcall(function()
-            owner = r.comp:GetOwner()
-        end)
-        local akey = owner and addr(owner)
-        local entry = akey and byActor[akey]
-        if entry and not doneActor[akey] then
-            doneActor[akey] = true
-            local want = wanted and wanted[r.actorKey] or {}
+        local key = r.actorKey
+        local entry = key and byActor[key]
+        if entry and not doneKey[key] then
+            doneKey[key] = true
+            local want = wanted and wanted[key] or {}
             for _, e in ipairs(entry.instances) do
-                if valid(e.inst) and e.addr then
+                if e.addr and valid(e.inst) then
                     live[e.addr] = true
                     local rec = records[e.addr]
                     if not rec then
@@ -345,24 +365,10 @@ function M.apply(rigs, wanted, now)
             end
         end
     end
-    -- Instances no longer tracked (character dropped from the list): give the game its values back.
-    for a, rec in pairs(records) do
-        if live[a] then
-            rec.missing = nil
-        else
-            rec.missing = rec.missing or now
-        end
-        -- (a short gap is a rescan after Mutable built a new mesh, not a character that left)
-        if rec.missing and now - rec.missing >= GONE_MS then
-            if valid(rec.inst) and next(rec.params) ~= nil then
-                for name, p in pairs(rec.params) do
-                    if p.original ~= nil then
-                        set_param(rec.inst, name, p.original)
-                    end
-                end
-                update(rec.inst)
-                changed = true
-            end
+    -- Instances no longer tracked (character dropped, actor gone): forgotten, never called again.
+    -- A character that is only dropped from the list keeps the values; Reset first to give them back.
+    for a in pairs(records) do
+        if not live[a] then
             records[a] = nil
         end
     end
@@ -370,16 +376,18 @@ function M.apply(rigs, wanted, now)
     if now - lastWatch >= WATCH_MS then
         lastWatch = now
         for _, rec in pairs(records) do
-            for name, p in pairs(rec.params) do
-                if p.value ~= nil and p.fights < MAX_FIGHTS then
-                    local cur = get_param(rec.inst, name)
-                    if cur ~= nil and math.abs(cur - p.value) > 1e-4 then
-                        p.fights = p.fights + 1
-                        if p.fights == MAX_FIGHTS then
-                            say("%s keeps being set by the game; leaving it to the game", name)
-                        else
-                            set_param(rec.inst, name, p.value)
-                            rec.dirty = true
+            if valid(rec.inst) then
+                for name, p in pairs(rec.params) do
+                    if p.value ~= nil and p.fights < MAX_FIGHTS then
+                        local cur = get_param(rec.inst, name)
+                        if cur ~= nil and math.abs(cur - p.value) > 1e-4 then
+                            p.fights = p.fights + 1
+                            if p.fights == MAX_FIGHTS then
+                                say("%s keeps being set by the game; leaving it to the game", name)
+                            else
+                                set_param(rec.inst, name, p.value)
+                                rec.dirty = true
+                            end
                         end
                     end
                 end
@@ -388,7 +396,7 @@ function M.apply(rigs, wanted, now)
     end
     -- Regenerate the mesh, throttled.
     for _, rec in pairs(records) do
-        if rec.dirty and now - rec.last >= UPDATE_MS then
+        if rec.dirty and now - rec.last >= UPDATE_MS and valid(rec.inst) then
             rec.dirty = false
             rec.last = now
             if update(rec.inst) then
