@@ -222,6 +222,7 @@ namespace uuepbs::ui
         void draw_scale();
         void draw_animation_fixes(); // Character Scale > Animation (Hand Contact)
         void draw_hand_anims();      // ... its list of the animations the characters play / played
+        void draw_scale_section(const Category& cat, const char* title); // one Character Scale section (the Body tab shows "Overall" as "Height")
         std::vector<Category> scale_categories() const;
         bool scale_available(const ScaleSlider& sl) const;
         void write_scale(const ScaleSlider& sl, double value);

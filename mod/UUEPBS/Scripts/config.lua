@@ -137,6 +137,11 @@ return {
     -- once the capsule or camera moved with Height. The engine follows about half a second after the Height
     -- slider stops moving. "ubs scale" shows what was scaled. false = all of Height on the bones (as before 3.x).
     HeightByEngine = true,
+    -- true = also look at every new skeletal mesh component and scene capture the moment the engine makes it
+    -- (finds menu / cutscene copies a little sooner). Off by default: UE4SS runs that Lua on whatever thread
+    -- creates the object, and games that stream levels on the async loading thread (Stellar Blade) crash.
+    -- Like any setting here it can be set per game in GameProfiles\<game>.json "Features".
+    SceneCopyWatchNew = false,
 
     -- Character Scale > Camera: moves the third-person camera of the character you play (its spring arm /
     -- camera boom, else its camera component, else its eye height) by the Camera sliders, e.g. up with

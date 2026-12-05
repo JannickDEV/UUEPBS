@@ -767,6 +767,39 @@ int main()
         CHECK(!scale_slider_covered(*find_scale_slider("breast_projection"), {"Morph_SHuge", "Morph_SReduce"}));
     }
 
+    // ---- Advanced tab: the Size row (mean of the three axes) and its Reset --------------------
+    {
+        // Reset puts every axis back to exactly 1.0. It used to rescale the axes to a mean of 1.0, which left
+        // X 1.2 / Y 1.5 / Z 1.0 at 0.97 / 1.22 / 0.81 and greyed the button out (the mean was 1.0 again).
+        BoneEdit e;
+        e.axis[0] = 1.2, e.axis[1] = 1.5, e.axis[2] = 1.0;
+        e.turn[1] = 12.0, e.shift[2] = 3.0, e.spread = Spread::Solo;
+        CHECK(e.has_scale());
+        e.reset_scale();
+        CHECK(e.axis[0] == 1.0 && e.axis[1] == 1.0 && e.axis[2] == 1.0 && !e.has_scale());
+        CHECK(e.turn[1] == 12.0 && e.shift[2] == 3.0 && e.spread == Spread::Solo); // only the scale goes back
+
+        // set_size is the slider, not the reset: a stretched bone keeps its proportions and lands on the new mean,
+        BoneEdit w;
+        w.axis[0] = 1.2, w.axis[1] = 1.5, w.axis[2] = 1.0;
+        w.set_size(1.0);
+        CHECK(std::fabs((w.axis[0] + w.axis[1] + w.axis[2]) / 3.0 - 1.0) < 1e-12);
+        CHECK(std::fabs(w.axis[1] / w.axis[0] - 1.5 / 1.2) < 1e-12 && std::fabs(w.axis[2] / w.axis[0] - 1.0 / 1.2) < 1e-12);
+        CHECK(w.has_scale()); // ... so it is still edited: the row must follow has_scale(), not the mean
+        // a uniform bone stays uniform, and the value is kept in range
+        BoneEdit u;
+        u.set_size(1.4);
+        CHECK(u.axis[0] == 1.4 && u.axis[1] == 1.4 && u.axis[2] == 1.4);
+        u.set_size(1000.0);
+        CHECK(u.axis[0] == 100.0 && u.axis[2] == 100.0);
+        // axes that average exactly 1.0 are not neutral
+        BoneEdit m;
+        m.axis[0] = 1.2, m.axis[1] = 0.8, m.axis[2] = 1.0;
+        CHECK(std::fabs((m.axis[0] + m.axis[1] + m.axis[2]) / 3.0 - 1.0) < 1e-12 && m.has_scale());
+        m.reset_scale();
+        CHECK(!m.has_scale() && m.is_neutral());
+    }
+
     std::printf(g_fail ? "\n%d FAILURE(S)\n" : "\nALL TESTS PASSED\n", g_fail);
     return g_fail ? 1 : 0;
 }

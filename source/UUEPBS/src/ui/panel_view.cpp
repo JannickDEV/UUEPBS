@@ -485,18 +485,28 @@ namespace uuepbs::ui
                 }
                 return open;
             };
+            // Upstream 2.8.1 hides Character Scale and Looks; this fork keeps them shown (false hides them again).
+            // Character Scale > Overall is also on the Body tab as "Height".
+            constexpr bool kShowScaleTab = true;
+            constexpr bool kShowLooksTab = true;
             // The ### ids (and icon keys) stay as before so skins and saved focus keep working.
+            // Tab order: Advanced (opens first), Body, Presets, Status.
+            if (tab("Advanced###detailed", "detailed", Tab::Detailed))
+            {
+                draw_detailed();
+                ImGui::EndTabItem();
+            }
             if (tab("Body###simplified", "simplified", Tab::Simplified))
             {
                 draw_simplified();
                 ImGui::EndTabItem();
             }
-            if (tab("Character Scale###scale", "scale", Tab::Scale))
+            if (kShowScaleTab && tab("Character Scale###scale", "scale", Tab::Scale))
             {
                 draw_scale();
                 ImGui::EndTabItem();
             }
-            if (tab("Looks###looks", "looks", Tab::Looks))
+            if (kShowLooksTab && tab("Looks###looks", "looks", Tab::Looks))
             {
                 draw_looks();
                 ImGui::EndTabItem();
@@ -504,11 +514,6 @@ namespace uuepbs::ui
             if (tab("Presets###presets", "presets", Tab::Presets))
             {
                 draw_presets();
-                ImGui::EndTabItem();
-            }
-            if (tab("Advanced###detailed", "detailed", Tab::Detailed))
-            {
-                draw_detailed();
                 ImGui::EndTabItem();
             }
             if (tab("Status###status", "status", Tab::Status))
@@ -1513,6 +1518,17 @@ namespace uuepbs::ui
         }
         // Head & Neck, Face, Torso, Chest, Hips & Legs, Arms, ... Groin, Other (morph_sort.hpp).
         std::stable_sort(out.begin(), out.end(), [](const Category& a, const Category& b) { return section_rank(a.name) < section_rank(b.name); });
+        // Height (Character Scale > Overall: Height, collision, Auto Ground, jiggle physics) comes first.
+        for (const Category& c : scale_categories())
+        {
+            if (c.name == "Overall")
+            {
+                Category h = c;
+                h.name = "Height";
+                out.insert(out.begin(), h);
+                break;
+            }
+        }
         return out;
     }
 
@@ -1794,20 +1810,7 @@ namespace uuepbs::ui
         // Size slider semantics: a uniform part stays uniform, a stretched one keeps its proportions.
         void set_size(BoneEdit& s, double v)
         {
-            const double avg = (s.axis[0] + s.axis[1] + s.axis[2]) / 3.0;
-            v = std::clamp(v, 0.01, 100.0);
-            const bool uniform = std::fabs(s.axis[0] - s.axis[1]) < 1e-6 && std::fabs(s.axis[1] - s.axis[2]) < 1e-6;
-            if (uniform || avg <= 1e-6)
-            {
-                s.axis[0] = s.axis[1] = s.axis[2] = v;
-            }
-            else
-            {
-                for (double& a : s.axis)
-                {
-                    a *= v / avg;
-                }
-            }
+            s.set_size(v);
         }
     } // namespace
 
@@ -2186,9 +2189,12 @@ namespace uuepbs::ui
             ImGui::TextWrapped("This skeleton uses bone names the Body tab does not recognise. Every bone can still be edited under Advanced.");
             return;
         }
+        // Height is always there; only the body-part categories say whether the rig was recognised.
+        const bool body_parts = std::any_of(cats.begin(), cats.end(), [](const Category& c) { return c.name != "Height"; });
         if (std::none_of(cats.begin(), cats.end(), [this](const Category& c) { return c.name == m_category; }))
         {
-            m_category = cats.front().name;
+            const auto first = std::find_if(cats.begin(), cats.end(), [](const Category& c) { return c.name != "Height"; });
+            m_category = (first != cats.end() ? *first : cats.front()).name;
         }
         float rail_w = ImGui::CalcTextSize("Hips & Legs").x;
         for (const Category& c : cats)
@@ -2234,13 +2240,30 @@ namespace uuepbs::ui
         {
             for (const Category& c : cats)
             {
-                if (c.name == m_category)
+                if (c.name != m_category)
+                {
+                    continue;
+                }
+                if (c.name == "Height")
+                {
+                    Category overall = c; // the Character Scale section, drawn here under its new name
+                    overall.name = "Overall";
+                    draw_scale_section(overall, "Height");
+                    if (!body_parts)
+                    {
+                        ImGui::Spacing();
+                        ImGui::PushTextWrapPos(0.0f);
+                        ImGui::TextColored(muted(), "This skeleton uses bone names the Body tab does not recognise. Every bone can still be edited under Advanced.");
+                        ImGui::PopTextWrapPos();
+                    }
+                }
+                else
                 {
                     draw_category(c);
                 }
             }
         }
-        if (m_morphs_advanced_only > 0 && (m_category == cats.back().name || m_morph_groups.empty()))
+        if (m_morphs_advanced_only > 0 && m_category != "Height" && (m_category == cats.back().name || m_morph_groups.empty()))
         {
             // Under the last category (usually "Other"): what the Body tab leaves out, and why.
             ImGui::Spacing();
@@ -2683,6 +2706,236 @@ namespace uuepbs::ui
         }
     }
 
+    // One Character Scale section (Overall, Proportions, Muscle, Camera): its description, switches and sliders in a
+    // bordered group under a section bar titled `title`. The Body tab draws "Overall" this way as "Height".
+    void PanelView::draw_scale_section(const Category& cat, const char* title)
+    {
+        Skin& sk = skin();
+        const ImGuiStyle& style = ImGui::GetStyle();
+        const bool reset_all = section_bar(title, "Reset", cat.changed > 0);
+        ImGui::PushFont(nullptr, style.FontSizeBase * 0.86f);
+        ImGui::PushTextWrapPos(0.0f);
+        if (cat.name == "Overall")
+        {
+            ImGui::TextColored(muted(), "The whole character and every mesh it wears, scaled from the feet. Its collision grows and "
+                                        "shrinks along (switch below); the Camera section moves the third-person camera with it.");
+        }
+        else if (cat.name == "Camera")
+        {
+            ImGui::TextColored(muted(), "The game's third-person camera while you play this character: its camera boom (spring arm) "
+                                        "when it has one, else its camera or eye height. Saved per character like the other sliders.");
+        }
+        else if (cat.name == "Muscle")
+        {
+            ImGui::TextColored(muted(), "Thickness only: arms, legs, neck and chest get bulkier without getting longer, and the hands, feet and "
+                                        "head keep their size. Muscle helper bones (biceps, quads...) grow along when the rig has them.");
+        }
+        else
+        {
+            ImGui::TextColored(muted(), "Lengths keep the hands, feet and head their own size. Hover a name to see its bones.");
+        }
+        ImGui::PopTextWrapPos();
+        ImGui::PopFont();
+        // Auto Ground (config.lua AutoGround, "ubs ground"): one switch for every character, remembered.
+        const int ground = (cat.name == "Overall" || cat.name == "Proportions") && m_targets ? m_targets->auto_ground() : -1;
+        if (ground >= 0)
+        {
+            bool on = ground == 1;
+            if (sk.checkbox("Auto Ground: keep the feet on the floor", &on))
+            {
+                m_targets->set_auto_ground(on);
+                set_message(on ? "Auto Ground on" : "Auto Ground off");
+            }
+            tooltip("Longer legs sink the feet into the floor and shorter legs make them float. With this on, the body is lifted or "
+                    "lowered by what the sliders moved the feet, and the legs bend so both feet stay on stairs and slopes.\n"
+                    "Visual only: the collision capsule stays the same. For every character; remembered in the presets folder "
+                    "(_auto_ground.txt). Console: ubs ground.");
+        }
+        // Collision follows Height (config.lua CollisionFollow, "ubs collision"): one switch for every character.
+        const int collision = cat.name == "Overall" && m_targets ? m_targets->collision_follow() : -1;
+        if (collision >= 0)
+        {
+            bool on = collision == 1;
+            if (sk.checkbox("Collision follows Height", &on))
+            {
+                m_targets->set_collision_follow(on);
+                set_message(on ? "Collision follows Height" : "Collision: the game's own size");
+            }
+            tooltip("Sizes the character's collision capsule with Height, so a taller character no longer walks through low "
+                    "ceilings and walls and a smaller one no longer floats or stops at wide gaps. The feet stay on the floor, "
+                    "crouching keeps working, and the step height grows along.\n"
+                    "Off: the game's own capsule. For every character; remembered in the presets folder (_collision.txt). "
+                    "Console: ubs collision.");
+        }
+        // Jiggle physics (config.lua PhysicsMode, "ubs physics"): one choice for every character, remembered.
+        const std::string physics = (cat.name == "Overall" || cat.name == "Proportions") && m_targets ? m_targets->physics_mode() : std::string();
+        if (!physics.empty())
+        {
+            static const char* const kModes[][2] = {
+                {"follow", "Follow the sliders"},
+                {"off", "Off while edited"},
+                {"keep", "Game's own"},
+            };
+            const char* shown = kModes[0][1];
+            for (const auto& m : kModes)
+            {
+                if (physics == m[0])
+                {
+                    shown = m[1];
+                }
+            }
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted("Jiggle physics");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(std::min(dpi_px(220.0f), ImGui::GetContentRegionAvail().x));
+            if (ImGui::BeginCombo("##physics", shown))
+            {
+                for (const auto& m : kModes)
+                {
+                    if (ImGui::Selectable(m[1], physics == m[0]))
+                    {
+                        m_targets->set_physics_mode(m[0]);
+                        set_message(std::string("Jiggle physics: ") + m[1]);
+                    }
+                }
+                ImGui::EndCombo();
+            }
+            tooltip("Bouncing breasts, butt and genitals, tails and hair come from physics in the game's animation, which runs at the "
+                    "original sizes: a bigger chest goes through the arms, a longer penis swings like the short one.\n"
+                    "Follow the sliders: the physics shapes (Physics Asset bodies and joints, AnimDynamics, Kawaii Physics) of a "
+                    "character whose sliders scale bones grow and shrink with them. Height alone changes nothing.\n"
+                    "Off while edited: that character's physics is switched off and its cloth paused.\n"
+                    "Game's own: untouched.\n"
+                    "Everything goes back when the sliders are back to 1, on Before, or with sliders off. For every character; "
+                    "remembered in the presets folder (_physics.txt). Console: ubs physics.");
+            // "Heavier when bigger" (config.lua PhysicsWeight): only meaningful while following the sliders.
+            const float weight = m_targets->physics_weight();
+            if (physics == "follow" && weight >= 0.0f)
+            {
+                static float dragging = -1.0f; // the value while the slider is held; sent on release
+                float pct = (dragging >= 0.0f ? dragging : weight) * 100.0f;
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextUnformatted("Heavier when bigger");
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(std::min(dpi_px(220.0f), ImGui::GetContentRegionAvail().x));
+                if (ImGui::SliderFloat("##physweight", &pct, 0.0f, 300.0f, pct < 0.5f ? "Off" : "%.0f %%", ImGuiSliderFlags_AlwaysClamp))
+                {
+                    dragging = pct / 100.0f;
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit() && dragging >= 0.0f)
+                {
+                    m_targets->set_physics_weight(dragging);
+                    char msg[64];
+                    std::snprintf(msg, sizeof(msg), "Heavier when bigger: %.0f %%", dragging * 100.0f);
+                    set_message(dragging < 0.005f ? std::string("Heavier when bigger: off") : std::string(msg));
+                    dragging = -1.0f;
+                }
+                else if (!ImGui::IsItemActive())
+                {
+                    dragging = -1.0f;
+                }
+                if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && std::fabs(weight - 1.0f) > 0.005f)
+                {
+                    m_targets->set_physics_weight(1.0f);
+                    set_message("Heavier when bigger: 100 % (natural)");
+                }
+                tooltip("A bigger breast, butt or other bouncing part also moves like a heavier one: its physics springs get "
+                        "softer, so it sways slower and wider, sags more and takes longer to settle. A smaller one gets "
+                        "quicker and tighter. Works on every kind of game physics (Kawaii Physics, AnimDynamics, Spring Bone, "
+                        "Physics Asset joints), only on the parts your sliders resize.\n"
+                        "100 %: natural (twice the size, half the bounce speed). 200-300 %: exaggerated. Off: sizes only.\n"
+                        "Double-click for 100 %, Ctrl+click to type. Remembered in _physics.txt; config.lua PhysicsWeight; "
+                        "console: ubs physics weight <percent>.");
+            }
+            const std::string info = m_targets->physics_info();
+            if (!info.empty())
+            {
+                ImGui::PushTextWrapPos(0.0f);
+                ImGui::TextColored(muted(), "%s", info.c_str());
+                ImGui::PopTextWrapPos();
+            }
+        }
+        ImGui::Dummy(ImVec2(0.0f, dpi_px(4.0f)));
+
+        float label_w = 0.0f;
+        for (const ScaleSlider& sl : scale_sliders())
+        {
+            if (!sl.body)
+            {
+                label_w = std::max(label_w, ImGui::CalcTextSize(sl.title).x);
+            }
+        }
+        label_w = std::min(label_w + ImGui::GetFontSize() * 1.6f, ImGui::GetContentRegionAvail().x * 0.42f);
+
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(dpi_px(16.0f), dpi_px(14.0f)));
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x, dpi_px(12.0f)));
+        sk.begin_child("##scale_group", ImVec2(0, 0), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
+        ImGui::PopStyleVar();
+        for (const ScaleSlider& sl : scale_sliders())
+        {
+            if (cat.name != sl.section || !scale_available(sl))
+            {
+                continue;
+            }
+            const double value = scale_value(m_book, sl.id);
+            const double neutral = sl.neutral();
+            const bool edited = std::fabs(value - neutral) >= kScaleNeutralEps;
+            if (reset_all && edited)
+            {
+                write_scale(sl, neutral);
+            }
+            if (sl.axes == ScaleAxes::CameraFollow)
+            {
+                bool on = !reset_all && value >= 0.5;
+                if (sk.checkbox(sl.title, &on))
+                {
+                    write_scale(sl, on ? 1.0 : 0.0);
+                }
+                if (ImGui::IsItemHovered())
+                {
+                    ImGui::SetTooltip("%s\nHeight is %.0f%% now.", sl.hint, scale_value(m_book, "height") * 100.0);
+                }
+                continue;
+            }
+            std::string tip = sl.hint;
+            if (!sl.groups.empty())
+            {
+                tip += "\nBones:";
+                for (const std::string& b : scale_slider_bones(sl, m_body))
+                {
+                    tip += " " + b;
+                }
+            }
+            RowSpec spec;
+            spec.id = sl.id;
+            spec.title = sl.title;
+            spec.tip = tip;
+            spec.edited = edited && !reset_all;
+            spec.lo = static_cast<float>(scale_lo(sl));
+            spec.hi = static_cast<float>(scale_hi(sl));
+            spec.log = !sl.offset();
+            spec.neutral = static_cast<float>(neutral);
+            if (sl.axes == ScaleAxes::CameraLift)
+            {
+                spec.format = "%+.0f cm";
+            }
+            spec.can_reset = edited && !reset_all;
+            spec.label_w = label_w;
+            float v = reset_all ? static_cast<float>(neutral) : static_cast<float>(value);
+            const RowResult r = part_row(spec, v);
+            if (r.reset)
+            {
+                write_scale(sl, neutral);
+            }
+            else if (r.changed)
+            {
+                write_scale(sl, v);
+            }
+        }
+        sk.end_child();
+        ImGui::PopStyleVar();
+    }
+
     void PanelView::draw_scale()
     {
         if (m_skeleton.names.empty())
@@ -2714,228 +2967,7 @@ namespace uuepbs::ui
         }
         else if (cat != cats.end())
         {
-            const bool reset_all = section_bar(cat->name.c_str(), "Reset", cat->changed > 0);
-            ImGui::PushFont(nullptr, style.FontSizeBase * 0.86f);
-            ImGui::PushTextWrapPos(0.0f);
-            if (cat->name == "Overall")
-            {
-                ImGui::TextColored(muted(), "The whole character and every mesh it wears, scaled from the feet. Its collision grows and "
-                                            "shrinks along (switch below); the Camera section moves the third-person camera with it.");
-            }
-            else if (cat->name == "Camera")
-            {
-                ImGui::TextColored(muted(), "The game's third-person camera while you play this character: its camera boom (spring arm) "
-                                            "when it has one, else its camera or eye height. Saved per character like the other sliders.");
-            }
-            else if (cat->name == "Muscle")
-            {
-                ImGui::TextColored(muted(), "Thickness only: arms, legs, neck and chest get bulkier without getting longer, and the hands, feet and "
-                                            "head keep their size. Muscle helper bones (biceps, quads...) grow along when the rig has them.");
-            }
-            else
-            {
-                ImGui::TextColored(muted(), "Lengths keep the hands, feet and head their own size. Hover a name to see its bones.");
-            }
-            ImGui::PopTextWrapPos();
-            ImGui::PopFont();
-            // Auto Ground (config.lua AutoGround, "ubs ground"): one switch for every character, remembered.
-            const int ground = (cat->name == "Overall" || cat->name == "Proportions") && m_targets ? m_targets->auto_ground() : -1;
-            if (ground >= 0)
-            {
-                bool on = ground == 1;
-                if (sk.checkbox("Auto Ground: keep the feet on the floor", &on))
-                {
-                    m_targets->set_auto_ground(on);
-                    set_message(on ? "Auto Ground on" : "Auto Ground off");
-                }
-                tooltip("Longer legs sink the feet into the floor and shorter legs make them float. With this on, the body is lifted or "
-                        "lowered by what the sliders moved the feet, and the legs bend so both feet stay on stairs and slopes.\n"
-                        "Visual only: the collision capsule stays the same. For every character; remembered in the presets folder "
-                        "(_auto_ground.txt). Console: ubs ground.");
-            }
-            // Collision follows Height (config.lua CollisionFollow, "ubs collision"): one switch for every character.
-            const int collision = cat->name == "Overall" && m_targets ? m_targets->collision_follow() : -1;
-            if (collision >= 0)
-            {
-                bool on = collision == 1;
-                if (sk.checkbox("Collision follows Height", &on))
-                {
-                    m_targets->set_collision_follow(on);
-                    set_message(on ? "Collision follows Height" : "Collision: the game's own size");
-                }
-                tooltip("Sizes the character's collision capsule with Height, so a taller character no longer walks through low "
-                        "ceilings and walls and a smaller one no longer floats or stops at wide gaps. The feet stay on the floor, "
-                        "crouching keeps working, and the step height grows along.\n"
-                        "Off: the game's own capsule. For every character; remembered in the presets folder (_collision.txt). "
-                        "Console: ubs collision.");
-            }
-            // Jiggle physics (config.lua PhysicsMode, "ubs physics"): one choice for every character, remembered.
-            const std::string physics = (cat->name == "Overall" || cat->name == "Proportions") && m_targets ? m_targets->physics_mode() : std::string();
-            if (!physics.empty())
-            {
-                static const char* const kModes[][2] = {
-                    {"follow", "Follow the sliders"},
-                    {"off", "Off while edited"},
-                    {"keep", "Game's own"},
-                };
-                const char* shown = kModes[0][1];
-                for (const auto& m : kModes)
-                {
-                    if (physics == m[0])
-                    {
-                        shown = m[1];
-                    }
-                }
-                ImGui::AlignTextToFramePadding();
-                ImGui::TextUnformatted("Jiggle physics");
-                ImGui::SameLine();
-                ImGui::SetNextItemWidth(std::min(dpi_px(220.0f), ImGui::GetContentRegionAvail().x));
-                if (ImGui::BeginCombo("##physics", shown))
-                {
-                    for (const auto& m : kModes)
-                    {
-                        if (ImGui::Selectable(m[1], physics == m[0]))
-                        {
-                            m_targets->set_physics_mode(m[0]);
-                            set_message(std::string("Jiggle physics: ") + m[1]);
-                        }
-                    }
-                    ImGui::EndCombo();
-                }
-                tooltip("Bouncing breasts, butt and genitals, tails and hair come from physics in the game's animation, which runs at the "
-                        "original sizes: a bigger chest goes through the arms, a longer penis swings like the short one.\n"
-                        "Follow the sliders: the physics shapes (Physics Asset bodies and joints, AnimDynamics, Kawaii Physics) of a "
-                        "character whose sliders scale bones grow and shrink with them. Height alone changes nothing.\n"
-                        "Off while edited: that character's physics is switched off and its cloth paused.\n"
-                        "Game's own: untouched.\n"
-                        "Everything goes back when the sliders are back to 1, on Before, or with sliders off. For every character; "
-                        "remembered in the presets folder (_physics.txt). Console: ubs physics.");
-                // "Heavier when bigger" (config.lua PhysicsWeight): only meaningful while following the sliders.
-                const float weight = m_targets->physics_weight();
-                if (physics == "follow" && weight >= 0.0f)
-                {
-                    static float dragging = -1.0f; // the value while the slider is held; sent on release
-                    float pct = (dragging >= 0.0f ? dragging : weight) * 100.0f;
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextUnformatted("Heavier when bigger");
-                    ImGui::SameLine();
-                    ImGui::SetNextItemWidth(std::min(dpi_px(220.0f), ImGui::GetContentRegionAvail().x));
-                    if (ImGui::SliderFloat("##physweight", &pct, 0.0f, 300.0f, pct < 0.5f ? "Off" : "%.0f %%", ImGuiSliderFlags_AlwaysClamp))
-                    {
-                        dragging = pct / 100.0f;
-                    }
-                    if (ImGui::IsItemDeactivatedAfterEdit() && dragging >= 0.0f)
-                    {
-                        m_targets->set_physics_weight(dragging);
-                        char msg[64];
-                        std::snprintf(msg, sizeof(msg), "Heavier when bigger: %.0f %%", dragging * 100.0f);
-                        set_message(dragging < 0.005f ? std::string("Heavier when bigger: off") : std::string(msg));
-                        dragging = -1.0f;
-                    }
-                    else if (!ImGui::IsItemActive())
-                    {
-                        dragging = -1.0f;
-                    }
-                    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && std::fabs(weight - 1.0f) > 0.005f)
-                    {
-                        m_targets->set_physics_weight(1.0f);
-                        set_message("Heavier when bigger: 100 % (natural)");
-                    }
-                    tooltip("A bigger breast, butt or other bouncing part also moves like a heavier one: its physics springs get "
-                            "softer, so it sways slower and wider, sags more and takes longer to settle. A smaller one gets "
-                            "quicker and tighter. Works on every kind of game physics (Kawaii Physics, AnimDynamics, Spring Bone, "
-                            "Physics Asset joints), only on the parts your sliders resize.\n"
-                            "100 %: natural (twice the size, half the bounce speed). 200-300 %: exaggerated. Off: sizes only.\n"
-                            "Double-click for 100 %, Ctrl+click to type. Remembered in _physics.txt; config.lua PhysicsWeight; "
-                            "console: ubs physics weight <percent>.");
-                }
-                const std::string info = m_targets->physics_info();
-                if (!info.empty())
-                {
-                    ImGui::PushTextWrapPos(0.0f);
-                    ImGui::TextColored(muted(), "%s", info.c_str());
-                    ImGui::PopTextWrapPos();
-                }
-            }
-            ImGui::Dummy(ImVec2(0.0f, dpi_px(4.0f)));
-
-            float label_w = 0.0f;
-            for (const ScaleSlider& sl : scale_sliders())
-            {
-                if (!sl.body)
-                {
-                    label_w = std::max(label_w, ImGui::CalcTextSize(sl.title).x);
-                }
-            }
-            label_w = std::min(label_w + ImGui::GetFontSize() * 1.6f, ImGui::GetContentRegionAvail().x * 0.42f);
-
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(dpi_px(16.0f), dpi_px(14.0f)));
-            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x, dpi_px(12.0f)));
-            sk.begin_child("##scale_group", ImVec2(0, 0), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding);
-            ImGui::PopStyleVar();
-            for (const ScaleSlider& sl : scale_sliders())
-            {
-                if (cat->name != sl.section || !scale_available(sl))
-                {
-                    continue;
-                }
-                const double value = scale_value(m_book, sl.id);
-                const double neutral = sl.neutral();
-                const bool edited = std::fabs(value - neutral) >= kScaleNeutralEps;
-                if (reset_all && edited)
-                {
-                    write_scale(sl, neutral);
-                }
-                if (sl.axes == ScaleAxes::CameraFollow)
-                {
-                    bool on = !reset_all && value >= 0.5;
-                    if (sk.checkbox(sl.title, &on))
-                    {
-                        write_scale(sl, on ? 1.0 : 0.0);
-                    }
-                    if (ImGui::IsItemHovered())
-                    {
-                        ImGui::SetTooltip("%s\nHeight is %.0f%% now.", sl.hint, scale_value(m_book, "height") * 100.0);
-                    }
-                    continue;
-                }
-                std::string tip = sl.hint;
-                if (!sl.groups.empty())
-                {
-                    tip += "\nBones:";
-                    for (const std::string& b : scale_slider_bones(sl, m_body))
-                    {
-                        tip += " " + b;
-                    }
-                }
-                RowSpec spec;
-                spec.id = sl.id;
-                spec.title = sl.title;
-                spec.tip = tip;
-                spec.edited = edited && !reset_all;
-                spec.lo = static_cast<float>(scale_lo(sl));
-                spec.hi = static_cast<float>(scale_hi(sl));
-                spec.log = !sl.offset();
-                spec.neutral = static_cast<float>(neutral);
-                if (sl.axes == ScaleAxes::CameraLift)
-                {
-                    spec.format = "%+.0f cm";
-                }
-                spec.can_reset = edited && !reset_all;
-                spec.label_w = label_w;
-                float v = reset_all ? static_cast<float>(neutral) : static_cast<float>(value);
-                const RowResult r = part_row(spec, v);
-                if (r.reset)
-                {
-                    write_scale(sl, neutral);
-                }
-                else if (r.changed)
-                {
-                    write_scale(sl, v);
-                }
-            }
-            sk.end_child();
-            ImGui::PopStyleVar();
+            draw_scale_section(*cat, cat->name.c_str());
         }
 
         // Summary under the group, like the other tabs' footers.
@@ -3117,12 +3149,16 @@ namespace uuepbs::ui
         sk.begin_child("##editor", ImVec2(0, 0), ImGuiChildFlags_None);
         // Same rows as the Body tab: label | hairline track | number box | Reset.
         const float label_w = ImGui::CalcTextSize("Length (X)").x + ImGui::GetFontSize() * 1.6f;
-        auto row = [&](const char* label, double& value, float lo, float hi, bool log, float neutral, const char* format, const char* tip) {
+        // `whole`: the row stands for all three scale axes (the Size row, which shows their mean). It counts as edited
+        // while any axis is off 1.0 (X 1.2, Y 0.8, Z 1.0 averages 1.0 but is not neutral), and Reset puts every axis
+        // back to exactly 1.0 instead of rescaling them to a mean of 1.0.
+        auto row = [&](const char* label, double& value, float lo, float hi, bool log, float neutral, const char* format, const char* tip,
+                       BoneEdit* whole = nullptr) {
             RowSpec spec;
             spec.id = label;
             spec.title = label;
             spec.tip = tip;
-            spec.edited = std::fabs(value - neutral) > 1e-6;
+            spec.edited = whole ? whole->has_scale() : std::fabs(value - neutral) > 1e-6;
             spec.lo = lo;
             spec.hi = hi;
             spec.log = log;
@@ -3134,6 +3170,12 @@ namespace uuepbs::ui
             const RowResult r = part_row(spec, v);
             if (r.reset)
             {
+                if (whole)
+                {
+                    whole->reset_scale();
+                    value = neutral;
+                    return true;
+                }
                 value = neutral;
                 return true;
             }
@@ -3152,9 +3194,9 @@ namespace uuepbs::ui
         if (scale_open)
         {
             double size = (s.axis[0] + s.axis[1] + s.axis[2]) / 3.0;
-            if (row("Size", size, kScaleMin, kScaleMax, true, 1.0f, "%.3f", "All three axes together"))
+            if (row("Size", size, kScaleMin, kScaleMax, true, 1.0f, "%.3f", "All three axes together", &s))
             {
-                set_size(s, size);
+                set_size(s, size); // after a Reset the axes are all 1.0 already: a uniform bone just takes 1.0
                 changed = true;
             }
             changed |= row("Length (X)", s.axis[0], kScaleMin, kScaleMax, true, 1.0f, "%.3f", "Along the bone");
@@ -3819,7 +3861,7 @@ namespace uuepbs::ui
         const std::string key = m_targets ? m_targets->hotkey_text() : std::string("F6");
         ImGui::TextColored(muted(), "%s opens/closes this window (in game or here). Changes are visual only: sockets keep "
                                     "their original size, collision follows Height and jiggle physics has its own choice (both in "
-                                    "Character Scale > Overall). While the game is paused the "
+                                    "Body > Height). While the game is paused the "
                                     "pose updates on the next animated frame.",
                            key.c_str());
         ImGui::PopTextWrapPos();
